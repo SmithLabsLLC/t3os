@@ -344,9 +344,9 @@ sudo reboot
 
 If you followed the [NVIDIA instructions](#nvidia-graphics-cards-have-no-driver),
 **Stay on it** also removed the NVIDIA modules for Linux 7.3. While running 7.0,
-make it the default in GRUB before you install 7.3 and its modules. That way even
-an unexpected restart takes you back to 7.0. If you used `580`, replace `620-open`
-with `580` below.
+make it the default in GRUB before installing 7.3 and updating the modules for
+both kernels. That way even an unexpected restart takes you back to 7.0.
+If you used `580`, replace `620-open` with `580` in **both** blocks below.
 
 ```sh
 menu="Advanced options for Ubuntu"
@@ -360,25 +360,36 @@ test "$(uname -r | cut -d. -f1,2)" = 7.0 &&
   sudo update-grub &&
   sudo grep -F "set default=\"$menu>$kernel\"" "$cfg" &&
   sudo apt-get update &&
-  sudo apt-get install linux-image-generic-hwe-26.04-edge linux-modules-nvidia-620-open-generic-hwe-26.04-edge
+  sudo apt-get install linux-image-generic-hwe-26.04-edge \
+    linux-modules-nvidia-620-open-generic linux-modules-nvidia-620-open-generic-hwe-26.04-edge
 ```
 
 Only after the install succeeds, run this on 7.0. It restores the newest kernel
-as the default and restarts only if that kernel is 7.3 and both NVIDIA modules
-have the same version. If a module is missing or the versions differ, leave the
-GRUB file in place and try again later.
+as the default and restarts only if that kernel is 7.3 and its NVIDIA module
+matches the installed driver.
 
 ```sh
-v=$(ls /boot/vmlinuz-* | sort -V | tail -n 1 | sed 's|.*/vmlinuz-||')
+v=$(printf '%s\n' /boot/vmlinuz-* | sort -V | tail -n 1 | sed 's|.*/vmlinuz-||')
 test "$(uname -r | cut -d. -f1,2)" = 7.0 &&
   test "$(echo "$v" | cut -d. -f1,2)" = 7.3 &&
-  current=$(modinfo -F version nvidia) &&
+  pkg=$(dpkg-query -W -f '${Status} ${Version}' nvidia-driver-620-open) &&
+  test "${pkg% *}" = "install ok installed" &&
+  # Strip the status, optional epoch and Ubuntu revision from the package version.
+  version=${pkg##* } &&
+  version=${version#*:} &&
+  driver=${version%-*} &&
   next=$(modinfo -k "$v" -F version nvidia) &&
-  printf 'NVIDIA on 7.0 is %s\nNVIDIA on %s is %s\n' "$current" "$v" "$next" &&
-  test -n "$current" && test "$current" = "$next" &&
+  printf 'Installed driver is %s\nNVIDIA on %s is %s\n' "$driver" "$v" "$next" &&
+  test -n "$driver" && test "$driver" = "$next" &&
   sudo rm /etc/default/grub.d/99-t3os-nvidia.cfg &&
   sudo update-grub && sudo reboot
 ```
+
+If the install or check fails, leave `/etc/default/grub.d/99-t3os-nvidia.cfg`
+in place. While it is there, the PC starts that exact 7.0 kernel and skips newer
+7.0 updates. To retry, run both blocks again, starting with the first. To stay
+on 7.0 instead, repeat **Stay on it**. After the purge succeeds and the PC
+restarts on 7.0, run `sudo rm /etc/default/grub.d/99-t3os-nvidia.cfg && sudo update-grub`.
 
 If you did not install the NVIDIA driver, run this instead:
 
