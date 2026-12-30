@@ -633,12 +633,37 @@ def done_line(now: dict, start: dict) -> dict:
             "modified": bool(said.get("kept")), "from": {"version": now.get("version"), "commit": now.get("commit")}, **said}
 
 
+def incomplete_updates(entries: List[dict]) -> List[dict]:
+    """One entry per attempt since the last completed update, in history order."""
+    attempts = []
+    for entry in entries:
+        kind = entry.get("kind")
+        if kind in ("install", "updated"):
+            attempts.clear()
+        elif kind == "update-started":
+            attempts.append(entry)
+        elif kind == "update-stopped":
+            if attempts and attempts[-1].get("kind") == "update-started":
+                attempts.pop()  # The stop describes this attempt. Earlier starts had no end.
+            attempts.append(entry)
+    return attempts
+
+
 def show_update(entries: List[dict]) -> None:
     now, newest = (entries[-1] if entries else {}), newest_release()
     start = open_start(entries)
     print(f"{test_note()}This PC runs {label(now)}. {compare(now, newest).replace('See what changed: t3os update', '').strip()}")
-    if start:
-        print(f"UNFINISHED UPDATE to {label(start.get('target') or {})}, started {start.get('time')} by {start.get('by')}.")
+    attempts = incomplete_updates(entries)
+    for entry in attempts:
+        target = label(entry.get("target") or {})
+        if entry is start:
+            print(f"UNFINISHED UPDATE to {target}, started {entry.get('time')} by {entry.get('by')}.")
+        else:
+            status = "STOPPED" if entry.get("kind") == "update-stopped" else "INTERRUPTED"
+            print(f"{status} UPDATE to {target} on {entry.get('time')}.")
+    if attempts:
+        # The reason can contain private text. Point to it without printing it.
+        print(f"Some files may be from these attempts. Check {HISTORY} before comparing files.")
     if newest and ((newest.commit == now.get("commit") and not start)
                    or number(newest.version) < number(now.get("version"))):
         # A release can have been withdrawn even when there is nothing to install.

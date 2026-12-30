@@ -13,9 +13,11 @@ release (NEW), and the commands that put both in a Git checkout.
   release is not a yes: tell the user in a few lines what changes, and what closes or
   needs a restart. Run `t3os update told`, so that other sessions do not repeat it, and
   wait for the answer. If they say no, run `t3os update declined <version>` and stop.
-- **Look for an interrupted update.** `t3os info` shows a start with no end. Ask the
-  user if another agent still works on it. If not, continue it: a file that already
-  matches NEW is done. Trust the order of the history, not its times.
+- **Look for interrupted updates.** Check `/var/lib/t3os/history.jsonl` for every
+  `update-started` since the last completed update or install, even on older PCs that
+  show no warning. For each `update-stopped`, read `why` locally for what was done and
+  what is left. For a start with no end, ask the user if another agent still works
+  on it. Wait until it has stopped. Trust the order of the history, not its times.
 - **Check the checkout.** The commit of the release tag must be NEW. If it is not, stop
   and tell the user. If it is, run `git checkout --no-overwrite-ignore --detach <NEW>` in the
   checkout. Until then, its files are those of the last update, or of `main` in a new clone.
@@ -27,7 +29,20 @@ release (NEW), and the commands that put both in a Git checkout.
 
 ## 2. Compare each changed file
 
-`stick/root/etc/x` in Git is `/etc/x` on the PC. Compare OLD, NEW and the file on the PC:
+`stick/root/etc/x` in Git is `/etc/x` on the PC.
+
+**If any attempt stopped or has no end,** also compare OLD with each attempt's
+`target.commit`. Include paths that changed there even if OLD and NEW agree.
+For each path, find the last installation or removal that still applies. Ignore
+any step that was undone. If the earlier file or its absence was put back, use
+that earlier version, usually the OLD the command printed.
+
+Use this base as OLD **only for this path** in the table. Compare the file with
+that base to identify local edits to keep when applying NEW. If the base or any
+edit is unclear, ask first. This includes a missing file when you cannot tell
+whether an agent undid an addition or someone deliberately removed the file.
+
+Compare OLD, NEW and the file on the PC:
 
 | The file on the PC | Do |
 |---|---|
@@ -39,7 +54,7 @@ release (NEW), and the commands that put both in a Git checkout.
 | Gone in NEW | Delete it if it is the same as OLD. Otherwise ask |
 
 A service or timer that somebody turned off is also a local change. Leave it off. Do not
-touch files that the release did not change.
+touch files that neither the release nor an interrupted update changed.
 
 Outside `stick/root`, only `bin/t3os-doctor` (`/usr/local/bin/t3os-doctor`) and
 `stick/install-linux-user.sh` (`/usr/local/share/t3os/`) are on the PC. The other scripts

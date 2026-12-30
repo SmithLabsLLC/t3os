@@ -478,6 +478,38 @@ class UpdateTests(CommandTests):
         self.assertEqual(self.run_command("update", "stopped", "half done")[0], 0)
         self.assertEqual((self.lines()[-1]["version"], self.lines()[-1]["why"]), ("0.0.1", "half done"))
 
+    def test_update_shows_stopped_targets_until_an_update_finishes(self):
+        for release in (NEW, NEXT):
+            self.publish(release)
+            self.assertEqual(self.run_command("update", "start", release.commit)[0], 0)
+            self.assertEqual(self.run_command("update", "stopped", "private notes")[0], 0)
+        self.run_command("update", "declined", NEXT.version)
+        _, out = self.run_command("update")
+        for release in (NEW, NEXT):
+            self.assertIn(f"STOPPED UPDATE to {release}", out)
+        self.assertLess(out.index(f"STOPPED UPDATE to {NEW}"), out.index(f"STOPPED UPDATE to {NEXT}"))
+        self.assertIn(str(self.history), out)
+        self.assertNotIn("private notes", out)
+        self.assertNotIn("UNFINISHED", out)
+        self.assertIn(f"OLD={OLD.commit}", out)
+        self.assertIn(f"NEW={NEXT.commit}", out)
+        self.run_command("update", "start", NEXT.commit)
+        self.assertIn("UNFINISHED", self.run_command("update")[1])
+        self.assertEqual(self.run_command("update", "done", stdin='{"applied": []}')[0], 0)
+        self.assertNotIn("STOPPED UPDATE", self.run_command("update")[1])
+
+    def test_update_keeps_an_interrupted_target_when_another_attempt_starts(self):
+        for release in (NEW, NEXT):
+            self.publish(release)
+            self.assertEqual(self.run_command("update", "start", release.commit)[0], 0)
+        _, out = self.run_command("update")
+        self.assertLess(out.index(f"INTERRUPTED UPDATE to {NEW}"), out.index(f"UNFINISHED UPDATE to {NEXT}"))
+        self.assertEqual(out.count("UPDATE to "), 2)
+        self.assertEqual(self.run_command("update", "stopped", "private notes")[0], 0)
+        _, out = self.run_command("update")
+        self.assertLess(out.index(f"INTERRUPTED UPDATE to {NEW}"), out.index(f"STOPPED UPDATE to {NEXT}"))
+        self.assertEqual(out.count("UPDATE to "), 2)
+
     def notice(self, days=0):
         with mock.patch.object(t3os.time, "time", return_value=time.time() + days * 86400 + 1):
             code, out = self.run_command("update", "--notice")
