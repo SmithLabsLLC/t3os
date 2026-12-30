@@ -24,15 +24,24 @@ release (NEW), and the commands that put both in a Git checkout.
   If the command fails, stop and tell the user. After it, `git rev-parse HEAD` must print NEW,
   and `git status --porcelain` must print nothing. If it prints a file, somebody changed the
   checkout: stop and tell the user.
-- **Read.** In `CHANGELOG.md`, read each release after the one on this PC, oldest first.
-  Then read `git diff OLD NEW -- stick bin`.
+- **Read.** If OLD is unknown or Git does not have it, skip the printed diff and
+  check the files from all releases in `CHANGELOG.md`, oldest first. Otherwise,
+  read each release after the one on this PC, oldest first, then read
+  `git diff OLD NEW -- stick bin`.
 
 ## 2. Compare each changed file
 
 `stick/root/etc/x` in Git is `/etc/x` on the PC.
 
-**If any attempt stopped or has no end,** also compare OLD with each attempt's
-`target.commit`. Include paths that changed there even if OLD and NEW agree.
+**If any attempt stopped or has no end,** run `git diff <target> NEW -- stick bin`
+for each attempt, using its `target.commit` for `<target>`. Include the paths from
+each diff even if OLD is unknown or OLD and NEW agree. If you cannot find a
+target, ask before changing files.
+
+**If OLD is unknown or missing from Git,** use `git hash-object <file>` on each
+affected file still on the PC, then `git log --all --find-object=<hash>` to find a
+matching version. A match alone does not tell you who put it there.
+
 For each path, find the last installation or removal that still applies. Ignore
 any step that was undone. If the earlier file or its absence was put back, use
 that earlier version, usually the OLD the command printed.
@@ -60,9 +69,6 @@ Outside `stick/root`, only `bin/t3os-doctor` (`/usr/local/bin/t3os-doctor`) and
 `stick/install-linux-user.sh` (`/usr/local/share/t3os/`) are on the PC. The other scripts
 run once, at the install. They matter only when the release notes say so.
 
-**If OLD is unknown,** or Git does not have it, find out what each file is. Run
-`git hash-object <file>`, then `git log --all --find-object=<hash>`. A file that Git
-knows is unchanged. Any other file was edited here. Then use the notes of all releases.
 If `/var/lib/t3os/history.jsonl` is missing, start it with this line, as root with mode
 644, and then run `sudo chattr +a` on it:
 
