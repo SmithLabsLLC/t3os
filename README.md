@@ -346,17 +346,17 @@ sudo apt-get update && sudo apt-get install -y linux-image-generic-hwe-26.04-edg
 ```
 
 **Go back with the [NVIDIA driver](#nvidia-graphics-cards-have-no-driver).** Ubuntu's newest
-7.3 can be ahead of its NVIDIA modules. This installs both and restarts the PC, but only if they
-fit. If not, it installs nothing. Stay on 7.0 then, and try again in some weeks. If you used
-`580`, write it in place of `620-open`.
+7.3 can be ahead of its NVIDIA modules. This asks for the modules of exactly that kernel. If
+Ubuntu does not have them yet, it says `Unable to locate package` and installs nothing. Stay on
+7.0 then, and try again in some weeks. If you used `580`, write it in place of `620-open`.
 
 ```sh
 sudo apt-get update
-both='linux-image-generic-hwe-26.04-edge linux-modules-nvidia-620-open-generic-hwe-26.04-edge'
-[ "$(apt-get install -s $both | grep -c '^Inst linux-image-7.3')" = 1 ] && sudo apt-get install -y $both && sudo reboot
+v=$(apt-cache depends linux-image-generic-hwe-26.04-edge | sed -n 's/.*Depends: linux-image-//p')
+sudo apt-get install -y linux-image-generic-hwe-26.04-edge "linux-modules-nvidia-620-open-$v" linux-modules-nvidia-620-open-generic-hwe-26.04-edge && sudo reboot
 ```
 
-We tested this in a container. Nobody has tried it on a PC with an NVIDIA card.
+We tested this only with Ubuntu's package lists, not on a PC with an NVIDIA card.
 
 ## License
 
