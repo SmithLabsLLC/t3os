@@ -339,33 +339,24 @@ sudo apt-get purge -y linux-image-generic-hwe-26.04-edge 'linux-image-7.3*' 'lin
 sudo reboot
 ```
 
-**Go back to the newest kernel.**
-
-If you followed the [NVIDIA instructions](#nvidia-graphics-cards-have-no-driver),
-**Stay on it** also removed the NVIDIA modules for Linux 7.3. Install them together
-with the kernel. If you used `580`, replace `620-open` with `580` below.
-
-```sh
-sudo apt-get update && sudo apt-get install linux-image-generic-hwe-26.04-edge linux-modules-nvidia-620-open-generic-hwe-26.04-edge
-```
-
-If the install succeeded, compare the NVIDIA module versions for 7.0 and the
-newest installed 7.3 kernel while you are still running 7.0:
-
-```sh
-v=$(ls /boot/vmlinuz-7.3.* | sort -V | tail -n 1 | sed 's|.*/vmlinuz-||')
-test -n "$v" && modinfo -F version nvidia && modinfo -k "$v" -F version nvidia
-```
-
-Restart into 7.3 only if both commands print the same version. Otherwise stay on
-7.0. If you need to restart before the modules are available, repeat **Stay on it**
-while still running 7.0.
-
-If you did not install the NVIDIA driver, run this instead:
+**Go back to the newest kernel.** With an NVIDIA driver, use the next command instead.
 
 ```sh
 sudo apt-get update && sudo apt-get install -y linux-image-generic-hwe-26.04-edge && sudo reboot
 ```
+
+**Go back with the [NVIDIA driver](#nvidia-graphics-cards-have-no-driver).** Ubuntu's newest
+7.3 can be ahead of its NVIDIA modules. This installs both and restarts the PC, but only if they
+fit. If not, it installs nothing. Stay on 7.0 then, and try again in some weeks. If you used
+`580`, write it in place of `620-open`.
+
+```sh
+sudo apt-get update
+both='linux-image-generic-hwe-26.04-edge linux-modules-nvidia-620-open-generic-hwe-26.04-edge'
+[ "$(apt-get install -s $both | grep -c '^Inst linux-image-7.3')" = 1 ] && sudo apt-get install -y $both && sudo reboot
+```
+
+We tested this in a container. Nobody has tried it on a PC with an NVIDIA card.
 
 ## License
 
